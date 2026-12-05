@@ -246,6 +246,14 @@ fun! s:set_sect_end() "{{{
     " Set the end line of each section.
     let stat = b:riv_state
     let smat = stat.sectmatcher
+    let next_brother = {}
+    let last_by_parent = {}
+    for m in smat
+        if has_key(last_by_parent, m.parent)
+            let next_brother[last_by_parent[m.parent]] = m
+        endif
+        let last_by_parent[m.parent] = m.bgn
+    endfor
     for i in range(len(smat))
         let m = smat[i]
         let bgn = m.bgn
@@ -261,13 +269,13 @@ fun! s:set_sect_end() "{{{
         " if have brother, then to next brother
         " else parent's brother's bgn
         "
-        let n_b = riv#fold#get_next_brother(m)
+        let n_b = get(next_brother, m.bgn, {})
         let n_p = s:get_parent(m)
         while empty(n_b)
             if (n_p.bgn == 'sect_root' )
                 break
             endif 
-            let n_b = riv#fold#get_next_brother(n_p)
+            let n_b = get(next_brother, n_p.bgn, {})
             let n_p = s:get_parent(n_p)
         endwhile
         if empty(n_b)

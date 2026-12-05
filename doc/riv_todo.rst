@@ -10,6 +10,10 @@ Bugs
 * **Folding**
 
   + Sometimes folding did not update correctly.
+  + Next-sibling optimization (2026-12-05): pending real-session checks
+    with a large RST file for first open, insert/delete-line recalculation,
+    save, fold open/close, section Helper and contents generation.
+    Isolated headless fixture snapshots do not verify these UI workflows.
 * **List**
 
   + List behavior not act correctly in Mac OS. see `issue 2`_
