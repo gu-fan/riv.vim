@@ -14,6 +14,12 @@ Bugs
     with a large RST file for first open, insert/delete-line recalculation,
     save, fold open/close, section Helper and contents generation.
     Isolated headless fixture snapshots do not verify these UI workflows.
+* **Link hover**
+
+  + Hover cache optimization (2026-12-05): pending real terminal/GUI
+    CursorMoved checks with multiple tabs/windows, other plugins using
+    2match, and slow/network filesystems. Isolated Vim tests cover match
+    snapshots and local file/directory TTL transitions, not visible latency.
 * **List**
 
   + List behavior not act correctly in Mac OS. see `issue 2`_

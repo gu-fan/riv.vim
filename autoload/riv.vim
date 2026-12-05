@@ -483,7 +483,7 @@ fun! riv#buf_load_aug() "{{{
             " cursor_link_highlight
             au! CursorMoved <buffer>  call riv#link#hi_hover()
             " clear the highlight before bufwin/winleave
-            au WinLeave,BufWinLeave     <buffer>  2match none
+            au WinLeave,BufWinLeave     <buffer>  call riv#link#clear_hover()
         endif "}}}
     aug END "}}}
 endfun "}}}

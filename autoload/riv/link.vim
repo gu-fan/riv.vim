@@ -10,6 +10,9 @@ set cpo-=C
 
 let s:p = g:_riv_p
 let s:sys = function('riv#system')
+let s:hover_probe_ttl = 0.5
+let s:hover_probes = {}
+let s:hover_probe_limit = 128
 
 fun! riv#link#browse(link) "{{{
     " use browser to open link
@@ -321,19 +324,52 @@ fun! s:get_link_idx(line, col) "{{{
     return idx
 endfun "}}}
 
-" highlight
-let [s:hl_row, s:hl_bgn,s:hl_end] = [0, 0 , 0]
-fun! riv#link#hi_hover() "{{{
-    
-    let [row,col] = getpos('.')[1:2]
+fun! riv#link#clear_hover() "{{{
+    unlet! w:riv_hover
+    2match none
+endfun "}}}
 
-    " if col have not move out prev hl region , skip
-    if !&modified && row == s:hl_row && col >= s:hl_bgn && col <= s:hl_end
+fun! s:hover_file_valid(file) "{{{
+    let file = fnamemodify(a:file, ':p')
+    let probe = get(s:hover_probes, file, {})
+    if !empty(probe) && reltimefloat(reltime(probe.time)) < s:hover_probe_ttl
+        return probe
+    endif
+    if len(s:hover_probes) >= s:hover_probe_limit
+        let s:hover_probes = {}
+    endif
+    let probe = {'time': reltime(), 'valid': riv#path#is_directory(a:file)
+                \ ? isdirectory(a:file) : filereadable(a:file)}
+    let s:hover_probes[file] = probe
+    return probe
+endfun "}}}
+
+fun! riv#link#hi_hover() "{{{
+    let [row,col] = getpos('.')[1:2]
+    let limit = max([1, get(g:, 'riv_link_hover_maxcol', 5000)])
+    if &l:synmaxcol > 0
+        let limit = min([limit, &l:synmaxcol])
+    endif
+    let key = [winnr(), bufnr('%'), b:changedtick, row, limit, &l:modified]
+    if exists('w:riv_hover') && w:riv_hover.key == key
+                \ && col >= w:riv_hover.bgn && col <= w:riv_hover.end
+                \ && matcharg(2) == w:riv_hover.match
+                \ && (!has_key(w:riv_hover, 'probe_time')
+                \ || reltimefloat(reltime(w:riv_hover.probe_time)) < s:hover_probe_ttl)
         return
     endif
-    let [s:hl_row, s:hl_bgn,s:hl_end] = [row, 0 , 0]
-
+    let w:riv_hover = {'key': key, 'bgn': col, 'end': col}
     let line = getline(row)
+    if strlen(line) > limit
+        2match none
+    else
+        call s:hi_hover(line, row, col)
+    endif
+    let w:riv_hover.match = matcharg(2)
+endfun "}}}
+
+fun! s:hi_hover(line, row, col) "{{{
+    let [line, row, col] = [a:line, a:row, a:col]
     let idx = s:get_link_idx(line, col)
     
     if idx != -1
@@ -342,16 +378,20 @@ fun! riv#link#hi_hover() "{{{
             let bgn = obj.start + 1
             let end = obj.end
             if col <= end+1
-                let [s:hl_row, s:hl_bgn,s:hl_end] = [row, bgn, end]
+                " Modified phrase/role boundaries differ from the legacy range cache.
+                if !&l:modified || (idx == riv#ptn#get_WORD_idx(line, col)
+                            \ && obj.str !~ '`')
+                    let [w:riv_hover.bgn, w:riv_hover.end] = [bgn, end]
+                endif
                 if !empty(obj.groups[5]) || !empty(obj.groups[6]) 
                     if !empty(obj.groups[5]) 
                         let file = riv#link#path(obj.str)
                     else
                         let file = expand(obj.str)
                     endif
-                    " if link invalid
-                    if ( riv#path#is_directory(file) && !isdirectory(file) ) 
-                        \ ||( !riv#path#is_directory(file) && !filereadable(file) )
+                    let probe = s:hover_file_valid(file)
+                    let w:riv_hover.probe_time = probe.time
+                    if !probe.valid
                         execute '2match '.g:riv_file_link_invalid_hl.' /\%'.(row)
                                     \.'l\%>'.(bgn-1) .'c\%<'.(end+1).'c/'
                         return
