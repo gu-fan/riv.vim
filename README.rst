@@ -2,11 +2,22 @@
 Riv: Notes and wiki in rst
 ###########################
 
-:Last Update: 2018-01-21
+:Last Update: 2026-12-05
 :Version: 0.793
 
 New Changes
 ===========
+
+2026-12: performance overhaul
+    - fold: build a next-sibling table in ``sect_end``, removing the
+      O(S^2) scan in fold-tree construction. A 2000-heading document
+      parses in 0.38s instead of 5.6s (~14x).
+    - link: the cursor hover highlight is cached per window/buffer/
+      changedtick/row, file existence probes get a short TTL, and very
+      long lines are skipped (``g:riv_link_hover_maxcol``, default
+      5000). Hovering in modified buffers is ~13x faster.
+    - Benchmarks live in ``test/bench_fold.vim`` and
+      ``test/bench_hover.vim`` (see ``test/README-hover.md``).
 
 0.793: fix the RivInstruction, add RivDoc
 
